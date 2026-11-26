@@ -12,9 +12,9 @@
  * decision about whether he wants it, and an owner-facing action that could
  * write them would let a caller fake the run's judgement.
  */
-import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
+import { writeFormatted } from "../format/write.js";
 import {
   appendAuditRecord,
   findByRequestId,
@@ -175,10 +175,10 @@ export async function transitionInsight(
       item.id === insight.id ? updated : item,
     ),
   };
-  await writeFile(
+  await writeFormatted(
+    repositoryRoot,
     ledgerPath(repositoryRoot),
     `${JSON.stringify(next, null, 2)}\n`,
-    "utf8",
   );
 
   const result: TransitionAccepted = {

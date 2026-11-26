@@ -9,14 +9,17 @@
  * in it afterwards.
  *
  * It writes only inside `target`, which must not exist yet, and never runs
- * git, a package manager or the network: whoever calls it does those, on the
- * owner's press, in this order: install, `pnpm format` (the charter's words
- * change line lengths), `pnpm emit:manifest`, `pnpm check`, the first commit.
+ * git, a package manager or the network. Every file goes through the new
+ * repository's own Prettier config once all of them are in place, so the
+ * charter's words are formatted as `pnpm format` would leave them. Whoever
+ * calls it does the rest, on the owner's press, in this order: install,
+ * `pnpm emit:manifest`, `pnpm check`, the first commit.
  */
 import { existsSync } from "node:fs";
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
+import { formatFor } from "../format/write.js";
 
 /** The parts of a charter the template uses. The charter itself is written whole. */
 export interface DomainCharterInput {
@@ -164,5 +167,13 @@ export async function createDomain(
     `${JSON.stringify(charter, null, 2)}\n`,
   );
   written.push("charter.json");
+  // After every file is in place, so the repository's own config and ignore
+  // files decide what is formatted.
+  for (const rel of written) {
+    const path = join(target, rel);
+    const text = await readFile(path, "utf8");
+    const formatted = await formatFor(target, path, text);
+    if (formatted !== text) await writeFile(path, formatted);
+  }
   return { target, files: written.sort() };
 }

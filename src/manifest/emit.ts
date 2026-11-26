@@ -9,6 +9,7 @@
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { formatFor } from "../format/write.js";
 
 /** The slice of a tool the manifest declares. */
 export interface ManifestToolLike {
@@ -115,12 +116,11 @@ export async function emitManifest(
     },
   };
 
-  // Dynamic so consumers that never emit a manifest do not need prettier.
-  const { format, resolveConfig } = await import("prettier");
-  const serialized = await format(JSON.stringify(manifest, null, 2), {
-    ...(await resolveConfig(manifestPath)),
-    parser: "json",
-  });
+  const serialized = await formatFor(
+    options.repositoryRoot,
+    manifestPath,
+    `${JSON.stringify(manifest, null, 2)}\n`,
+  );
 
   if (options.checkOnly) {
     const stale =

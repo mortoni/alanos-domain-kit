@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { check, getFileInfo, resolveConfig } from "prettier";
 import { describe, expect, it } from "vitest";
 import {
   CreateDomainRefused,
@@ -98,6 +99,34 @@ describe("a new domain from its approved charter", () => {
     for (const file of created.files) {
       const text = await readFile(join(target, file), "utf8");
       expect(text, file).not.toMatch(/__[A-Z][A-Z_]*__/);
+    }
+  });
+
+  it("writes every file as the new repository's own format check wants it", async () => {
+    const { target, created } = await make({
+      charter: {
+        ...charter,
+        purpose:
+          "The owner's garden: what is planted, where and when, how often it was watered, and how each bed grew over the seasons.",
+      },
+    });
+    const charterText = await readFile(join(target, "charter.json"), "utf8");
+    expect(charterText).toContain('"apps": []');
+    expect(charterText).toContain(
+      '"owns": ["what is planted and where", "when it was watered"]',
+    );
+    const ignorePath = [".gitignore", ".prettierignore"].map((name) =>
+      join(target, name),
+    );
+    for (const file of created.files) {
+      const path = join(target, file);
+      const info = await getFileInfo(path, { ignorePath });
+      if (info.ignored || info.inferredParser === null) continue;
+      const text = await readFile(path, "utf8");
+      expect(
+        await check(text, { ...(await resolveConfig(path)), filepath: path }),
+        file,
+      ).toBe(true);
     }
   });
 
