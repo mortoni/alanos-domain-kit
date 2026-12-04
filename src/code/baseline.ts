@@ -67,7 +67,10 @@ export function parseBaseline(
     );
 
   const tests = raw["tests"] ?? [];
-  if (!isStrings(tests)) problems.push(`"tests" must be a list of prefixes`);
+  if (!isStrings(tests) || tests.some((prefix) => prefix.trim() === ""))
+    problems.push(
+      `"tests" must be a list of path prefixes, none of them empty`,
+    );
 
   const over = raw["over"] ?? {};
   if (

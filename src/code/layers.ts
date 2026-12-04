@@ -63,6 +63,7 @@ export async function layerBreaches(
   rule: LayerRule,
 ): Promise<LayerBreach[]> {
   const scan = await loadScanner();
+  const named = new Set([...rule.order.flat(), ...rule.sealed]);
   const found = new Map<string, LayerBreach>();
   for (const from of files) {
     if (!SCANNED.test(from)) continue;
@@ -74,8 +75,11 @@ export async function layerBreaches(
       const target = posix
         .normalize(posix.join(posix.dirname(from), specifier))
         .replace(SCANNED, "");
-      const targetFolder = folderOf(rule, target);
+      let targetFolder = folderOf(rule, target);
       if (targetFolder === undefined) continue;
+      // `../mcp` names the folder itself (its index), not a file beside it.
+      if (targetFolder === "" && named.has(posix.basename(target)))
+        targetFolder = posix.basename(target);
       const why = judge(rule, folder, targetFolder);
       if (why === undefined) continue;
       const key = `${from} -> ${target}`;

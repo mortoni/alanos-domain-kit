@@ -177,6 +177,7 @@ describe("reading a baseline file", () => {
     expect(problems('{"over": {"src/a.ts": 0}}')).toHaveLength(1);
     expect(problems('{"data": {"src/a.ts": true}}')).toHaveLength(1);
     expect(problems('{"tests": "demo/"}')).toHaveLength(1);
+    expect(problems('{"tests": [""]}')).toHaveLength(1);
     expect(problems('{"layerBreaches": [1]}')).toHaveLength(1);
   });
 });

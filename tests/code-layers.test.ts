@@ -70,6 +70,18 @@ describe("imports that point outward", () => {
     ]);
   });
 
+  it("knows a folder imported by its own name, through its index", async () => {
+    expect(
+      await breaches({
+        "src/application/use.ts": 'import { tools } from "../mcp";\n',
+        "src/domain/a.ts": 'import { use } from "../application";\n',
+      }),
+    ).toEqual([
+      "src/application/use.ts -> src/mcp",
+      "src/domain/a.ts -> src/application",
+    ]);
+  });
+
   it("counts a type import, a re-export, a dynamic import and a require", async () => {
     expect(
       await breaches({
