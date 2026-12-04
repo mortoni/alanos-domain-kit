@@ -28,6 +28,8 @@ A pinned git dependency, one tag per release:
 
 Each domain pins its own version and upgrades on its own schedule. The lockfile resolves the tag to a commit, so builds are reproducible.
 
+The main entry, which serves a domain, needs `@modelcontextprotocol/server` and `zod` in the repository's own dependencies; the template lists both. They are optional peers, so a repository that only uses `@alanos/domain-kit/code` or `@alanos/domain-kit/testing` (the console, the runtime) installs neither. `tests/peers.test.ts` holds those two entries to never reaching them.
+
 ## What stays in the domain
 
 The tool registry and every capability's name, description and handler; every schema and policy; entity types and the manifest body; the contract floor and its rationale; knowledge validation rules; the improvement watch list and threshold; the sandbox deny lists; and every test of domain behavior. See CONSTITUTION.md: the kit is a library a domain calls, never a framework that owns it.
