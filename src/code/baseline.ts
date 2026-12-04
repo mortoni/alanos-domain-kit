@@ -49,7 +49,13 @@ export function parseBaseline(
   try {
     raw = JSON.parse(text);
   } catch {
-    return { problems: ["it is not JSON"] };
+    return {
+      problems: [
+        text.includes("<<<<<<<")
+          ? "it is not JSON: it holds a merge conflict, which has to be resolved first"
+          : "it is not JSON",
+      ],
+    };
   }
   if (!isRecord(raw)) return { problems: ["it is not a JSON object"] };
 
@@ -124,14 +130,16 @@ export function serializeBaseline(baseline: CodeBaseline): string {
 
 /**
  * What a baseline gained against an earlier one, in words. A baseline only
- * shrinks, so each line here is a fault. An entry may move with its file (a
- * rename): a new path is let through when an old one of at least its size
- * went in the same change. A test prefix or a data file may be added; those
- * are the reviewer's to weigh.
+ * shrinks, so each line here is a fault. An entry may follow its file
+ * through a rename git itself sees (`renamed`, new path to old path), at no
+ * more than the size it was held at, and nothing else may appear: not beside
+ * a held file that shrank, not in place of an import that was put right. A
+ * test prefix or a data file may be added; those are the reviewer's to weigh.
  */
 export function baselineGrowth(
   before: CodeBaseline,
   now: CodeBaseline,
+  renamed: ReadonlyMap<string, string> = new Map(),
 ): string[] {
   const grew: string[] = [];
   if (before.layout !== undefined && now.layout !== before.layout)
@@ -139,10 +147,6 @@ export function baselineGrowth(
       `its layout was "${before.layout}" and is now ${now.layout === undefined ? "gone" : `"${now.layout}"`}, which would stop its layers being judged`,
     );
 
-  const gone = Object.entries(before.over)
-    .filter(([path]) => !(path in now.over))
-    .map(([, lines]) => lines)
-    .sort((a, b) => a - b);
   for (const [path, lines] of Object.entries(now.over)) {
     const held = before.over[path];
     if (held !== undefined) {
@@ -150,15 +154,34 @@ export function baselineGrowth(
         grew.push(`${path} was raised from ${held} to ${lines}`);
       continue;
     }
-    const moved = gone.findIndex((size) => size >= lines);
-    if (moved === -1) grew.push(`${path} was added`);
-    else gone.splice(moved, 1);
+    const was = renamed.get(path);
+    const moved =
+      was === undefined || was in now.over ? undefined : before.over[was];
+    if (moved === undefined) grew.push(`${path} was added`);
+    else if (lines > moved)
+      grew.push(
+        `${path} was raised from ${moved} to ${lines} as it was renamed from ${was}`,
+      );
   }
 
+  // A breach names modules without their extension, so renames lose theirs too.
+  const bare = (path: string): string => path.replace(/\.[^./]+$/, "");
+  const modules = new Map(
+    [...renamed].map(([to, from]) => [bare(to), bare(from)]),
+  );
   const held = new Set(before.layerBreaches);
   const kept = new Set(now.layerBreaches);
-  const added = now.layerBreaches.filter((key) => !held.has(key));
-  const left = before.layerBreaches.filter((key) => !kept.has(key)).length;
-  for (const key of added.slice(left)) grew.push(`the import ${key} was added`);
+  for (const key of now.layerBreaches) {
+    if (held.has(key)) continue;
+    const [from = "", target = ""] = key.split(" -> ");
+    const wasFrom = renamed.get(from);
+    const wasTarget = modules.get(target);
+    const was = `${wasFrom ?? from} -> ${wasTarget ?? target}`;
+    const followed =
+      (wasFrom !== undefined || wasTarget !== undefined) &&
+      held.has(was) &&
+      !kept.has(was);
+    if (!followed) grew.push(`the import ${key} was added`);
+  }
   return grew;
 }

@@ -114,7 +114,7 @@ export async function checkCodeShape(
       faults.push({
         rule: "baseline",
         path,
-        message: `${path}: the baseline holds it and it is no longer a code file here. If the file only moved, move its line in the baseline to the new path. Otherwise: ${LOWER}`,
+        message: `${path}: the baseline holds it and it is no longer a code file here. If the file only moved, run git add on both paths so git sees the rename, then move its line in the baseline to the new path. Otherwise: ${LOWER}`,
       });
 
   const rule =

@@ -145,6 +145,113 @@ describe("a baseline edited by hand", () => {
   });
 });
 
+describe("new debt dressed as a move", () => {
+  it("fails when a held file shrinks and a new one is typed in its place", async () => {
+    const root = scratch({ "src/a.ts": lines(2000) });
+    await run(root, "--adopt");
+    commit(root);
+    write(root, "src/a.ts", lines(700));
+    write(root, "src/b.ts", lines(1500));
+    git(root, "add", "-A");
+    baselineOf(root, { over: { "src/b.ts": 1500 } });
+    const outcome = await run(root);
+    expect(outcome.code).toBe(1);
+    expect(outcome.err[0]).toContain("src/b.ts was added");
+  });
+
+  it("fails when an import is put right and another typed in its place", async () => {
+    const root = scratch({
+      "src/application/a.ts": 'import "../mcp/x.js";\n',
+      "src/application/b.ts": "export const b = 1;\n",
+      "src/mcp/x.ts": "export const x = 1;\n",
+      "src/cli/y.ts": "export const y = 1;\n",
+    });
+    await run(root, "--adopt", "--layout", "domain");
+    commit(root);
+    write(root, "src/application/a.ts", "export const a = 1;\n");
+    write(root, "src/application/b.ts", 'import "../cli/y.js";\n');
+    const baseline = held(root);
+    baseline["layerBreaches"] = ["src/application/b.ts -> src/cli/y"];
+    baselineOf(root, baseline);
+    const outcome = await run(root);
+    expect(outcome.code).toBe(1);
+    expect(outcome.err[0]).toContain(
+      "the import src/application/b.ts -> src/cli/y was added",
+    );
+  });
+
+  it("fails when a file is deleted and an unlike one takes its entry", async () => {
+    const root = scratch({ "src/a.ts": lines(900) });
+    await run(root, "--adopt");
+    commit(root);
+    git(root, "rm", "-q", "src/a.ts");
+    write(
+      root,
+      "src/b.ts",
+      "export const other = 2; // nothing like it\n".repeat(900),
+    );
+    git(root, "add", "-A");
+    baselineOf(root, { over: { "src/b.ts": 900 } });
+    const outcome = await run(root);
+    expect(outcome.code).toBe(1);
+    expect(outcome.err[0]).toContain("src/b.ts was added");
+  });
+});
+
+describe("where the baseline lives", () => {
+  it("is remembered when the repository's root is a folder inside git's", async () => {
+    const top = scratch({ "pkg/src/big.ts": lines(900) });
+    const root = join(top, "pkg");
+    await run(root, "--adopt");
+    commit(top);
+    write(root, "src/big.ts", lines(950));
+    baselineOf(root, { over: { "src/big.ts": 950 } });
+    const outcome = await run(root);
+    expect(outcome.code).toBe(1);
+    expect(outcome.err[0]).toContain("src/big.ts was raised from 900 to 950");
+  });
+
+  it("is not confused by another baseline at git's top folder", async () => {
+    const top = scratch({
+      "src/top.ts": lines(900),
+      "pkg/src/big.ts": lines(900),
+    });
+    await run(top, "--adopt");
+    await run(join(top, "pkg"), "--adopt");
+    commit(top);
+    expect((await run(join(top, "pkg"))).code).toBe(0);
+  });
+
+  it("is refused outside the repository, where git would not remember it", async () => {
+    const root = scratch({ "src/a.ts": lines(900) });
+    const outside = join(scratch(), "elsewhere.json");
+    for (const args of [["--adopt"], [], ["--lower"]]) {
+      const outcome = await runCodeCommand(
+        ["--baseline", outside, ...args],
+        root,
+      );
+      expect(outcome.code).toBe(1);
+      expect(outcome.err[0]).toContain("must be inside the repository");
+    }
+    expect(existsSync(outside)).toBe(false);
+  });
+});
+
+describe("a last commit whose baseline cannot be read", () => {
+  it("is passed over for the commit before it, so the memory holds", async () => {
+    const root = scratch({ "src/big.ts": lines(900) });
+    await run(root, "--adopt");
+    commit(root);
+    write(root, BASELINE, '{ "ceiling": 5000 }\n');
+    commit(root);
+    write(root, "src/big.ts", lines(950));
+    baselineOf(root, { over: { "src/big.ts": 950 } });
+    const outcome = await run(root);
+    expect(outcome.code).toBe(1);
+    expect(outcome.err[0]).toContain("src/big.ts was raised from 900 to 950");
+  });
+});
+
 describe("lowering a domain's baseline", () => {
   it("keeps the layout and drops an import that was put right", async () => {
     const root = scratch({

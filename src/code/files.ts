@@ -54,7 +54,15 @@ function tracked(root: string, ...args: string[]): string[] {
 export function listCodeFiles(root: string): string[] {
   let paths = tracked(root, "--cached");
   if (paths.length === 0)
-    paths = tracked(root, "--others", "--exclude-standard");
+    paths = tracked(
+      root,
+      "--others",
+      "--exclude-standard",
+      "--",
+      ".",
+      // Git itself stays out of the private folders, not only this filter.
+      ...PRIVATE_FOLDERS.map((folder) => `:(exclude,icase)${folder}`),
+    );
   const home = realpathSync(root);
   const files = new Set<string>();
   for (const path of paths) {

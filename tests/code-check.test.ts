@@ -174,6 +174,9 @@ describe("reading a baseline file", () => {
 
   it("refuses what it does not know, so a slip switches nothing off", () => {
     expect(problems("not json")).toEqual(["it is not JSON"]);
+    expect(problems("<<<<<<< HEAD\n{}\n=======\n{}\n>>>>>>> x\n")[0]).toContain(
+      "merge conflict",
+    );
     expect(problems("[]")).toEqual(["it is not a JSON object"]);
     expect(problems('{"ceiling": 5000}')).toHaveLength(1);
     expect(problems('{"layout": "anything"}')).toHaveLength(1);
@@ -226,19 +229,66 @@ describe("what a baseline gained", () => {
     ]);
   });
 
-  it("lets an entry move with its file, never grow on the way", () => {
+  it("lets an entry follow a file git sees as renamed, never grow on the way", () => {
+    const renamed = new Map([["src/moved.ts", "src/a.ts"]]);
+    const moved = (lines: number) => ({
+      ...before,
+      over: { "src/moved.ts": lines, "src/b.ts": 1500 },
+    });
+    expect(baselineGrowth(before, moved(900), renamed)).toEqual([]);
+    expect(baselineGrowth(before, moved(850), renamed)).toEqual([]);
+    expect(baselineGrowth(before, moved(901), renamed)).toEqual([
+      "src/moved.ts was raised from 900 to 901 as it was renamed from src/a.ts",
+    ]);
+    // No rename git can see: the entry appeared from nothing.
+    expect(baselineGrowth(before, moved(900))).toEqual([
+      "src/moved.ts was added",
+    ]);
+  });
+
+  it("never lets one entry stand in for another that only shrank or went", () => {
+    // The held file is still here, under its ceiling now; a new one is typed in.
+    expect(
+      baselineGrowth(before, { ...before, over: { "src/c.ts": 800 } }),
+    ).toEqual(["src/c.ts was added"]);
+    // The rename's old path is still held: it is a copy, not a move.
+    expect(
+      baselineGrowth(
+        before,
+        { ...before, over: { ...before.over, "src/c.ts": 900 } },
+        new Map([["src/c.ts", "src/a.ts"]]),
+      ),
+    ).toEqual(["src/c.ts was added"]);
+    // An import put right, and another outward import typed in its place.
     expect(
       baselineGrowth(before, {
         ...before,
-        over: { "src/moved.ts": 900, "src/b.ts": 1500 },
+        layerBreaches: ["src/application/other.ts -> src/cli/z"],
       }),
+    ).toEqual(["the import src/application/other.ts -> src/cli/z was added"]);
+  });
+
+  it("lets a held import follow either of its files through a rename", () => {
+    expect(
+      baselineGrowth(
+        before,
+        {
+          ...before,
+          layerBreaches: ["src/application/renamed.ts -> src/mcp/y"],
+        },
+        new Map([["src/application/renamed.ts", "src/application/x.ts"]]),
+      ),
     ).toEqual([]);
     expect(
-      baselineGrowth(before, {
-        ...before,
-        over: { "src/moved.ts": 901, "src/b.ts": 1500 },
-      }),
-    ).toEqual(["src/moved.ts was added"]);
+      baselineGrowth(
+        before,
+        {
+          ...before,
+          layerBreaches: ["src/application/x.ts -> src/mcp/tools/y"],
+        },
+        new Map([["src/mcp/tools/y.ts", "src/mcp/y.ts"]]),
+      ),
+    ).toEqual([]);
   });
 
   it("leaves a new data file or test prefix to the reviewer", () => {

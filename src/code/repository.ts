@@ -19,7 +19,7 @@ import {
   type CodeShape,
 } from "./check.js";
 import { listCodeFiles } from "./files.js";
-import { everHeld, lastCommitted } from "./history.js";
+import { committedTexts, everHeld, renamedSinceCommit } from "./history.js";
 import type { Scanner } from "./layers.js";
 import {
   CODE_STANDARD,
@@ -107,22 +107,32 @@ async function judged(
  */
 function grown(check: RepositoryCheck, baseline: CodeBaseline): CodeFault[] {
   const path = inGit(check);
-  const before =
-    path === undefined ? undefined : lastCommitted(check.root, path);
-  if (before === undefined) return [];
-  const parsed = parseBaseline(before);
-  if ("problems" in parsed) return [];
-  return baselineGrowth(parsed.baseline, baseline).map((gain) => ({
-    rule: "baseline" as const,
-    path: check.baseline,
-    message: `${check.baseline}: ${gain} since the last commit. A baseline only shrinks: undo that edit, then split the file or fix the import instead. The standard: ${STANDARD_DOC}.`,
-  }));
+  if (path === undefined) return [];
+  for (const text of committedTexts(check.root, path)) {
+    const parsed = parseBaseline(text);
+    if ("problems" in parsed) continue;
+    return baselineGrowth(
+      parsed.baseline,
+      baseline,
+      renamedSinceCommit(check.root),
+    ).map((gain) => ({
+      rule: "baseline" as const,
+      path: check.baseline,
+      message: `${check.baseline}: ${gain} since it was last committed. A baseline only shrinks, and an entry moves only with a file git sees as renamed: undo that edit, then split the file or fix the import instead. The standard: ${STANDARD_DOC}.`,
+    }));
+  }
+  return [];
 }
+
+const OUTSIDE =
+  "the baseline file must be inside the repository, where git remembers it. Give its path from the repository's root";
 
 function read(
   check: RepositoryCheck,
 ): { baseline: CodeBaseline } | { faults: CodeFault[] } {
   const file = fileOf(check);
+  if (inGit(check) === undefined)
+    return { faults: unreadable(check, [OUTSIDE]) };
   if (!existsSync(file)) {
     const path = inGit(check);
     return {
@@ -164,10 +174,12 @@ export async function adoptRepository(
   kept: Pick<CodeBaseline, "layout" | "tests" | "data">,
 ): Promise<RepositoryResult> {
   const path = inGit(check);
-  if (
-    existsSync(fileOf(check)) ||
-    (path !== undefined && everHeld(check.root, path))
-  )
+  if (path === undefined)
+    return {
+      faults: unreadable(check, [OUTSIDE]),
+      summary: "Nothing was written.",
+    };
+  if (existsSync(fileOf(check)) || everHeld(check.root, path))
     return {
       faults: unreadable(check, [
         `this repository already adopted the standard, and it adopts once (the baseline file is there, or git has held one). To bring the baseline down, run ${command(check, "--lower")}`,
