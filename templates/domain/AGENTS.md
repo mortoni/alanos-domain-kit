@@ -23,6 +23,11 @@ Every private folder on the constitution's VIS-S4 list (`evidence/`, `knowledge/
 Do not work around the refusal. Tests build their own data. If a task seems to need the real records,
 stop and ask the owner.
 
+## How code is written
+
+The code standard is `AlanOS/docs/02-standards/code.md`. `pnpm check` holds it through
+`tests/code-standard.test.ts`; what this repository still owes it is in `code-baseline.json`.
+
 ## Before you finish
 
 `pnpm check` must pass. If you changed a tool, run `pnpm emit:manifest` and commit the

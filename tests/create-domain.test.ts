@@ -66,6 +66,8 @@ describe("a new domain from its approved charter", () => {
       "docs/00-brief.md",
       ".claude/settings.json",
       "tests/executor-sandbox.test.ts",
+      "tests/code-standard.test.ts",
+      "code-baseline.json",
       "evidence/.gitkeep",
     ])
       expect(created.files, file).toContain(file);

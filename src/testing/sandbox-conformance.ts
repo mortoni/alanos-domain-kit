@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
+import { PRIVATE_FOLDERS } from "../private-folders.js";
 
 /**
  * The executor sandbox conformance suite (constitution VIS-S5).
@@ -28,22 +29,7 @@ interface Settings {
   };
 }
 
-/**
- * The private list of constitution VIS-S4, which is its single written copy.
- * The kit's own tests fail if this drifts from it.
- */
-export const PRIVATE_FOLDERS = [
-  "evidence",
-  "raw-evidence",
-  "sessions",
-  "reports",
-  "review-queue",
-  "audit",
-  "profiles",
-  "data",
-  "logs",
-  "knowledge",
-] as const;
+export { PRIVATE_FOLDERS };
 
 export function sandboxConformance(repositoryRoot: string | URL): void {
   const base =

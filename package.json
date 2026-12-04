@@ -1,8 +1,8 @@
 {
   "name": "@alanos/domain-kit",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "packageManager": "pnpm@10.25.0",
-  "description": "Shared wire and plumbing for Alan OS domain repositories: MCP server bootstrap, manifest emitter engine, EV-14 commit engine, improvement-standard reads, status shape, and the sandbox conformance suite.",
+  "description": "Shared wire and plumbing for Alan OS domain repositories: MCP server bootstrap, manifest emitter engine, EV-14 commit engine, improvement-standard reads, status shape, the code standard check, and the conformance suites.",
   "license": "MIT",
   "type": "module",
   "repository": {
@@ -22,14 +22,19 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./code": {
+      "types": "./dist/code/index.d.ts",
+      "default": "./dist/code/index.js"
+    },
     "./testing": {
-      "types": "./dist/testing/sandbox-conformance.d.ts",
-      "default": "./dist/testing/sandbox-conformance.js"
+      "types": "./dist/testing/index.d.ts",
+      "default": "./dist/testing/index.js"
     },
     "./tsconfig.base.json": "./tsconfig.base.json"
   },
   "bin": {
-    "alanos-create-domain": "./dist/create/cli.js"
+    "alanos-create-domain": "./dist/create/cli.js",
+    "alanos-check-code": "./dist/code/cli.js"
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
@@ -46,11 +51,15 @@
   "peerDependencies": {
     "@modelcontextprotocol/server": "^2.4.0",
     "prettier": "^3",
+    "typescript": ">=5",
     "vitest": "^3 || ^4 || ^5",
     "zod": "^4.2.0"
   },
   "peerDependenciesMeta": {
     "prettier": {
+      "optional": true
+    },
+    "typescript": {
       "optional": true
     },
     "vitest": {
