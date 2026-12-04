@@ -291,13 +291,17 @@ describe("what a baseline gained", () => {
     ).toEqual([]);
   });
 
-  it("leaves a new data file or test prefix to the reviewer", () => {
+  it("fails on a new test prefix, and leaves a new data file to the reviewer", () => {
     expect(
       baselineGrowth(before, {
         ...before,
-        tests: ["demo/"],
         data: { "src/table.ts": "a table" },
       }),
     ).toEqual([]);
+    expect(baselineGrowth(before, { ...before, tests: ["src/"] })).toEqual([
+      'the test prefix "src/" was added, which raises the ceiling for every file under it',
+    ]);
+    const withDemo = { ...before, tests: ["demo/"] };
+    expect(baselineGrowth(withDemo, withDemo)).toEqual([]);
   });
 });

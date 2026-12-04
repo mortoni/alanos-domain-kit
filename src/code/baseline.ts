@@ -134,7 +134,8 @@ export function serializeBaseline(baseline: CodeBaseline): string {
  * through a rename git itself sees (`renamed`, new path to old path), at no
  * more than the size it was held at, and nothing else may appear: not beside
  * a held file that shrank, not in place of an import that was put right. A
- * test prefix or a data file may be added; those are the reviewer's to weigh.
+ * test prefix is set at adoption and none is added after. A data file may be
+ * named later; that one is the reviewer's to weigh.
  */
 export function baselineGrowth(
   before: CodeBaseline,
@@ -146,6 +147,13 @@ export function baselineGrowth(
     grew.push(
       `its layout was "${before.layout}" and is now ${now.layout === undefined ? "gone" : `"${now.layout}"`}, which would stop its layers being judged`,
     );
+
+  const prefixes = new Set(before.tests);
+  for (const prefix of now.tests)
+    if (!prefixes.has(prefix))
+      grew.push(
+        `the test prefix "${prefix}" was added, which raises the ceiling for every file under it`,
+      );
 
   for (const [path, lines] of Object.entries(now.over)) {
     const held = before.over[path];

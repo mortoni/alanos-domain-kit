@@ -19,7 +19,12 @@ import {
   type CodeShape,
 } from "./check.js";
 import { listCodeFiles } from "./files.js";
-import { committedTexts, everHeld, renamedSinceCommit } from "./history.js";
+import {
+  committedTexts,
+  everHeld,
+  ignored,
+  renamedSinceCommit,
+} from "./history.js";
 import type { Scanner } from "./layers.js";
 import {
   CODE_STANDARD,
@@ -118,7 +123,7 @@ function grown(check: RepositoryCheck, baseline: CodeBaseline): CodeFault[] {
     ).map((gain) => ({
       rule: "baseline" as const,
       path: check.baseline,
-      message: `${check.baseline}: ${gain} since it was last committed. A baseline only shrinks, and an entry moves only with a file git sees as renamed: undo that edit, then split the file or fix the import instead. The standard: ${STANDARD_DOC}.`,
+      message: `${check.baseline}: ${gain} since it was last committed. A baseline only shrinks, and an entry moves only with a file git sees as renamed: undo that edit, then split the file or fix the import instead. If this is a file you renamed and git does not see the rename because the file changed too much, commit the rename by itself first and the rewrite after it. The standard: ${STANDARD_DOC}.`,
     }));
   }
   return [];
@@ -126,13 +131,22 @@ function grown(check: RepositoryCheck, baseline: CodeBaseline): CodeFault[] {
 
 const OUTSIDE =
   "the baseline file must be inside the repository, where git remembers it. Give its path from the repository's root";
+const IGNORED =
+  "the baseline must be a file git tracks, and git is told to ignore this one. Take it out of .gitignore";
+
+/** Why git could not remember this baseline, if it could not. */
+function unremembered(check: RepositoryCheck): string | undefined {
+  const path = inGit(check);
+  if (path === undefined) return OUTSIDE;
+  return ignored(check.root, path) ? IGNORED : undefined;
+}
 
 function read(
   check: RepositoryCheck,
 ): { baseline: CodeBaseline } | { faults: CodeFault[] } {
   const file = fileOf(check);
-  if (inGit(check) === undefined)
-    return { faults: unreadable(check, [OUTSIDE]) };
+  const why = unremembered(check);
+  if (why !== undefined) return { faults: unreadable(check, [why]) };
   if (!existsSync(file)) {
     const path = inGit(check);
     return {
@@ -173,10 +187,11 @@ export async function adoptRepository(
   check: RepositoryCheck,
   kept: Pick<CodeBaseline, "layout" | "tests" | "data">,
 ): Promise<RepositoryResult> {
+  const why = unremembered(check);
   const path = inGit(check);
-  if (path === undefined)
+  if (why !== undefined || path === undefined)
     return {
-      faults: unreadable(check, [OUTSIDE]),
+      faults: unreadable(check, [why ?? OUTSIDE]),
       summary: "Nothing was written.",
     };
   if (existsSync(fileOf(check)) || everHeld(check.root, path))

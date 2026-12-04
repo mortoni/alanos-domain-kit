@@ -237,6 +237,40 @@ describe("where the baseline lives", () => {
   });
 });
 
+describe("a baseline git is told to ignore", () => {
+  it("is refused, because git would never remember it", async () => {
+    const root = scratch({
+      ".gitignore": "code-baseline.json\n",
+      "src/a.ts": lines(900),
+    });
+    const adopt = await run(root, "--adopt");
+    expect(adopt.code).toBe(1);
+    expect(adopt.err[0]).toContain("Take it out of .gitignore");
+    expect(existsSync(join(root, BASELINE))).toBe(false);
+    baselineOf(root, { over: { "src/a.ts": 900 } });
+    expect((await run(root)).code).toBe(1);
+  });
+});
+
+describe("a file renamed and rewritten in one change", () => {
+  it("is told the way through: the rename first, by itself", async () => {
+    const root = scratch({ "src/a.ts": lines(900) });
+    await run(root, "--adopt");
+    commit(root);
+    git(root, "rm", "-q", "src/a.ts");
+    write(
+      root,
+      "src/b.ts",
+      "export const rewritten = 2; // all new\n".repeat(900),
+    );
+    git(root, "add", "-A");
+    baselineOf(root, { over: { "src/b.ts": 900 } });
+    const outcome = await run(root);
+    expect(outcome.code).toBe(1);
+    expect(outcome.err[0]).toContain("commit the rename by itself first");
+  });
+});
+
 describe("a last commit whose baseline cannot be read", () => {
   it("is passed over for the commit before it, so the memory holds", async () => {
     const root = scratch({ "src/big.ts": lines(900) });

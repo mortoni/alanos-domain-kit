@@ -30,6 +30,11 @@ export function everHeld(root: string, path: string): boolean {
   return logged !== undefined && logged.trim() !== "";
 }
 
+/** Whether git is told to ignore the file, so it would never remember it. */
+export function ignored(root: string, path: string): boolean {
+  return git(root, ["check-ignore", "-q", "--", path]) !== undefined;
+}
+
 /**
  * The file's text in each of the last commits that touched it, newest first.
  * The caller takes the first it can read, so one broken commit of the file
