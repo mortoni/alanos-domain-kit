@@ -2,6 +2,7 @@ import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { runCodeCommand } from "../src/code/command.js";
+import { renamedSinceCommit } from "../src/code/history.js";
 import { checkRepository } from "../src/code/repository.js";
 import { baselineOf, git, lines, scratch, write } from "./code-scratch.js";
 
@@ -268,6 +269,27 @@ describe("a file renamed and rewritten in one change", () => {
     const outcome = await run(root);
     expect(outcome.code).toBe(1);
     expect(outcome.err[0]).toContain("commit the rename by itself first");
+  });
+});
+
+describe("renames, as the check asks git for them", () => {
+  it("sees a rename in the code and never looks inside a private folder", () => {
+    const root = scratch({
+      "src/a.ts": lines(50),
+      "evidence/one.md": "kept\n".repeat(50),
+      "Knowledge/two.md": "kept\n".repeat(50),
+    });
+    git(root, "mv", "src/a.ts", "src/b.ts");
+    git(root, "mv", "evidence/one.md", "evidence/renamed.md");
+    git(root, "mv", "Knowledge/two.md", "Knowledge/renamed.md");
+    expect([...renamedSinceCommit(root)]).toEqual([["src/b.ts", "src/a.ts"]]);
+  });
+
+  it("is nothing where there is no commit yet", () => {
+    const root = join(scratch(), "fresh");
+    write(root, "src/a.ts", lines(5));
+    git(root, "init", "--initial-branch=main");
+    expect(renamedSinceCommit(root).size).toBe(0);
   });
 });
 

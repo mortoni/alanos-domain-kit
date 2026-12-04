@@ -116,11 +116,17 @@ function grown(check: RepositoryCheck, baseline: CodeBaseline): CodeFault[] {
   for (const text of committedTexts(check.root, path)) {
     const parsed = parseBaseline(text);
     if ("problems" in parsed) continue;
-    return baselineGrowth(
-      parsed.baseline,
-      baseline,
-      renamedSinceCommit(check.root),
-    ).map((gain) => ({
+    // Renames are only asked of git when something was gained: an ordinary
+    // check compares two small files and never has git walk the checkout.
+    const gains =
+      baselineGrowth(parsed.baseline, baseline).length === 0
+        ? []
+        : baselineGrowth(
+            parsed.baseline,
+            baseline,
+            renamedSinceCommit(check.root),
+          );
+    return gains.map((gain) => ({
       rule: "baseline" as const,
       path: check.baseline,
       message: `${check.baseline}: ${gain} since it was last committed. A baseline only shrinks, and an entry moves only with a file git sees as renamed: undo that edit, then split the file or fix the import instead. If this is a file you renamed and git does not see the rename because the file changed too much, commit the rename by itself first and the rewrite after it. The standard: ${STANDARD_DOC}.`,

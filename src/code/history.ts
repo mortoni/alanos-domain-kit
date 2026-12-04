@@ -8,6 +8,7 @@
  * which need not be git's top folder.
  */
 import { execFileSync } from "node:child_process";
+import { PRIVATE_FOLDERS } from "../private-folders.js";
 
 function git(root: string, args: readonly string[]): string | undefined {
   try {
@@ -53,11 +54,25 @@ export function* committedTexts(root: string, path: string): Generator<string> {
  * Files git sees as renamed since the last commit, new path to old path. A
  * file deleted while another is added is no rename unless git finds them
  * alike, which is the point: an entry may follow its file and nothing else.
+ *
+ * To compare the working tree with the last commit git looks at every
+ * tracked file it is pointed at, and reads one that changed. A domain tracks
+ * its private folders, so git is pointed away from them: it never looks at a
+ * file there, and a rename inside one is none of the check's business.
  */
 export function renamedSinceCommit(root: string): Map<string, string> {
   const out =
-    git(root, ["diff", "-M", "--name-status", "-z", "--relative", "HEAD"]) ??
-    "";
+    git(root, [
+      "diff",
+      "-M",
+      "--name-status",
+      "-z",
+      "--relative",
+      "HEAD",
+      "--",
+      ".",
+      ...PRIVATE_FOLDERS.map((folder) => `:(exclude,icase)${folder}`),
+    ]) ?? "";
   const parts = out.split("\0");
   const renamed = new Map<string, string>();
   for (let at = 0; at < parts.length;) {
