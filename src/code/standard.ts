@@ -5,8 +5,8 @@
  * Federation code is read by agents, and each one starts cold. The rule is
  * one responsibility per file; the ceilings are a tripwire for it, not the
  * rule. They are the federation's and not a domain's, as the compiler base
- * and the private list are: a repository hands the check its own baseline
- * and never its own ceiling.
+ * and the private list are (CONSTITUTION.md, rule 1): a repository hands the
+ * check its own baseline and never its own ceiling.
  */
 
 /** Lines a file may hold before the check asks for it to be split. */
