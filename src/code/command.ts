@@ -20,7 +20,7 @@ export interface CommandOutcome {
 }
 
 export const USAGE =
-  "Usage: alanos-check-code --baseline <file> [--root <folder>] [--lower | --adopt [--layout <name>]]";
+  "Usage: alanos-check-code --baseline <file> [--root <folder>] [--lower | --adopt [--layout <name>]]\n  <file> is read from the repository's root, which is the current folder unless --root names it.";
 
 const misuse = (...err: string[]): CommandOutcome => ({
   code: 2,
@@ -52,7 +52,7 @@ export async function runCodeCommand(
     return misuse("--lower and --adopt do not go together.");
   if (
     values.layout !== undefined &&
-    !(values.adopt && values.layout in LAYOUTS)
+    !(values.adopt && Object.hasOwn(LAYOUTS, values.layout))
   )
     return misuse(
       `--layout goes with --adopt and is one of: ${Object.keys(LAYOUTS).join(", ")}.`,

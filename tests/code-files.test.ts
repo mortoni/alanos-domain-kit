@@ -1,4 +1,5 @@
-import { rmSync, symlinkSync } from "node:fs";
+import { mkdtempSync, rmSync, symlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
@@ -34,6 +35,11 @@ describe("which files are code", () => {
     expect(isCodeFile("packages/ui/node_modules/x/index.js")).toBe(false);
   });
 
+  it("knows a private folder whatever its letters' case", () => {
+    expect(isCodeFile("Data/export.ts")).toBe(false);
+    expect(isCodeFile("EVIDENCE/filed.py")).toBe(false);
+  });
+
   it("keeps a source folder that only shares a private folder's name", () => {
     expect(isCodeFile("src/audit/log.ts")).toBe(true);
     expect(isCodeFile("src/data/table.ts")).toBe(true);
@@ -54,6 +60,7 @@ describe("which files are tests", () => {
   it("takes the repository's own prefixes", () => {
     expect(isTestFile("demo/self.ts", [])).toBe(false);
     expect(isTestFile("demo/self.ts", ["demo/"])).toBe(true);
+    expect(isTestFile("demolition/self.ts", ["demo/"])).toBe(false);
   });
 });
 
@@ -96,7 +103,35 @@ describe("listing a repository's code files", () => {
     expect(listCodeFiles(root)).toEqual(["src/a.ts"]);
   });
 
-  it("throws where git does not answer", () => {
-    expect(() => listCodeFiles(join(scratch(), "no-such-folder"))).toThrow();
+  it("never reads through a folder that became a link", () => {
+    const root = scratch({ "src/inner/a.ts": "a\n", "src/b.ts": "b\n" });
+    const elsewhere = mkdtempSync(join(tmpdir(), "kit-elsewhere-"));
+    write(elsewhere, "a.ts", "not this repository's\n");
+    rmSync(join(root, "src/inner"), { recursive: true });
+    symlinkSync(elsewhere, join(root, "src/inner"));
+    expect(listCodeFiles(root)).toEqual(["src/b.ts"]);
+  });
+
+  it("judges a repository git holds nothing of yet by what it would track", () => {
+    const root = mkdtempSync(join(tmpdir(), "kit-fresh-"));
+    git(root, "init", "--initial-branch=main");
+    write(root, ".gitignore", "dist/\n");
+    write(root, "src/a.ts", "a\n");
+    write(root, "dist/a.js", "built\n");
+    write(root, "evidence/filed.py", "private\n");
+    expect(listCodeFiles(root)).toEqual(["src/a.ts"]);
+  });
+
+  it("says to run git init where git does not answer", () => {
+    const folder = mkdtempSync(join(tmpdir(), "kit-nogit-"));
+    let inRepo = true;
+    try {
+      git(folder, "rev-parse", "--show-toplevel");
+    } catch {
+      inRepo = false;
+    }
+    // A temp folder can sit under someone's repository; only then skip.
+    if (!inRepo) expect(() => listCodeFiles(folder)).toThrow("git init");
+    expect(() => listCodeFiles(join(folder, "no-such-folder"))).toThrow();
   });
 });

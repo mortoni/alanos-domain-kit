@@ -22,12 +22,20 @@ export interface LayerBreach {
   readonly why: string;
 }
 
-type Scanner = (text: string) => string[];
+export type Scanner = (text: string) => string[];
 
-async function loadScanner(): Promise<Scanner> {
-  const loaded = (await import("typescript")) as typeof import("typescript") & {
+/** TypeScript's own scanner, from the repository's `typescript`. */
+export async function loadScanner(): Promise<Scanner> {
+  let loaded: typeof import("typescript") & {
     default?: typeof import("typescript");
   };
+  try {
+    loaded = await import("typescript");
+  } catch {
+    throw new Error(
+      "The layer rule reads imports with TypeScript, which is not installed here. Add `typescript` as a dev dependency of this repository.",
+    );
+  }
   const ts = loaded.default ?? loaded;
   return (text) =>
     ts.preProcessFile(text, true, true).importedFiles.map((f) => f.fileName);
@@ -36,7 +44,9 @@ async function loadScanner(): Promise<Scanner> {
 /** The folder directly under the rule's root that holds `path`, if any. */
 function folderOf(rule: LayerRule, path: string): string | undefined {
   const inside = posix.relative(rule.root, path);
-  if (inside === "" || inside.startsWith("..")) return undefined;
+  if (inside.startsWith("..")) return undefined;
+  // The root itself (an import of `..`) is its index file: in no folder.
+  if (inside === "") return "";
   const parts = inside.split("/");
   // A file directly under the root is in no folder: "" stands for the root.
   return parts.length === 1 ? "" : parts[0];
@@ -61,9 +71,11 @@ export async function layerBreaches(
   root: string,
   files: readonly string[],
   rule: LayerRule,
+  load: () => Promise<Scanner> = loadScanner,
 ): Promise<LayerBreach[]> {
-  const scan = await loadScanner();
+  const scan = await load();
   const named = new Set([...rule.order.flat(), ...rule.sealed]);
+  const modules = new Set(files.map((file) => file.replace(SCANNED, "")));
   const found = new Map<string, LayerBreach>();
   for (const from of files) {
     if (!SCANNED.test(from)) continue;
@@ -77,8 +89,13 @@ export async function layerBreaches(
         .replace(SCANNED, "");
       let targetFolder = folderOf(rule, target);
       if (targetFolder === undefined) continue;
-      // `../mcp` names the folder itself (its index), not a file beside it.
-      if (targetFolder === "" && named.has(posix.basename(target)))
+      // `../mcp` names the folder itself (its index), unless a file beside
+      // the folders is called that (`src/mcp.ts`).
+      if (
+        targetFolder === "" &&
+        named.has(posix.basename(target)) &&
+        !modules.has(target)
+      )
         targetFolder = posix.basename(target);
       const why = judge(rule, folder, targetFolder);
       if (why === undefined) continue;

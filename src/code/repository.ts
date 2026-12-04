@@ -4,9 +4,10 @@
  * call this, so they can never disagree about a repository.
  */
 import { existsSync, readFileSync } from "node:fs";
-import { isAbsolute, join } from "node:path";
+import { isAbsolute, join, relative, sep } from "node:path";
 import { writeFormatted } from "../format/write.js";
 import {
+  baselineGrowth,
   parseBaseline,
   serializeBaseline,
   type CodeBaseline,
@@ -18,7 +19,14 @@ import {
   type CodeShape,
 } from "./check.js";
 import { listCodeFiles } from "./files.js";
-import { CODE_STANDARD, type Ceilings, type CodeFault } from "./standard.js";
+import { everHeld, lastCommitted } from "./history.js";
+import type { Scanner } from "./layers.js";
+import {
+  CODE_STANDARD,
+  STANDARD_DOC,
+  type Ceilings,
+  type CodeFault,
+} from "./standard.js";
 
 export interface RepositoryCheck {
   /** The repository's root folder. */
@@ -27,6 +35,8 @@ export interface RepositoryCheck {
   readonly baseline: string;
   /** The standard's own unless a test says otherwise. */
   readonly ceilings?: Ceilings;
+  /** For a test: where the import scanner comes from. */
+  readonly scanner?: () => Promise<Scanner>;
 }
 
 export interface RepositoryResult {
@@ -39,6 +49,18 @@ const fileOf = (check: RepositoryCheck): string =>
   isAbsolute(check.baseline)
     ? check.baseline
     : join(check.root, check.baseline);
+
+/** The baseline's path as git names it, or nothing for a file outside the repository. */
+function inGit(check: RepositoryCheck): string | undefined {
+  const path = relative(check.root, fileOf(check));
+  return path.startsWith("..") || isAbsolute(path)
+    ? undefined
+    : path.split(sep).join("/");
+}
+
+/** The command an agent runs here, whatever started the check. */
+const command = (check: RepositoryCheck, flag: string): string =>
+  `\`pnpm exec alanos-check-code --baseline ${check.baseline} ${flag}\` in the repository's root`;
 
 const unreadable = (check: RepositoryCheck, problems: string[]): CodeFault[] =>
   problems.map((problem) => ({
@@ -54,7 +76,9 @@ function summaryOf(baseline: CodeBaseline, shape: CodeShape): string {
     `Code standard ${CODE_STANDARD.version}: ${count(shape.judged, "code file", "code files")} judged`,
     `${count(Object.keys(baseline.over).length, "file", "files")} over the ceiling in the baseline`,
     `${count(Object.keys(baseline.data).length, "file", "files")} named as data`,
-    `${count(baseline.layerBreaches.length, "import", "imports")} pointing the wrong way in the baseline`,
+    baseline.layout === undefined
+      ? "layers not judged (the baseline names no layout)"
+      : `layers judged as "${baseline.layout}", ${count(baseline.layerBreaches.length, "import", "imports")} pointing the wrong way in the baseline`,
   ]
     .join(", ")
     .concat(".");
@@ -69,21 +93,46 @@ async function judged(
     root: check.root,
     files,
     baseline,
+    lowerWith: command(check, "--lower"),
     ...(check.ceilings === undefined ? {} : { ceilings: check.ceilings }),
+    ...(check.scanner === undefined ? {} : { scanner: check.scanner }),
   });
   return { files, shape };
+}
+
+/**
+ * What the baseline gained since the last commit. Git is the memory here: a
+ * number raised by hand, an entry typed in, a layout taken out all pass the
+ * file's own rules, and none of them passes this.
+ */
+function grown(check: RepositoryCheck, baseline: CodeBaseline): CodeFault[] {
+  const path = inGit(check);
+  const before =
+    path === undefined ? undefined : lastCommitted(check.root, path);
+  if (before === undefined) return [];
+  const parsed = parseBaseline(before);
+  if ("problems" in parsed) return [];
+  return baselineGrowth(parsed.baseline, baseline).map((gain) => ({
+    rule: "baseline" as const,
+    path: check.baseline,
+    message: `${check.baseline}: ${gain} since the last commit. A baseline only shrinks: undo that edit, then split the file or fix the import instead. The standard: ${STANDARD_DOC}.`,
+  }));
 }
 
 function read(
   check: RepositoryCheck,
 ): { baseline: CodeBaseline } | { faults: CodeFault[] } {
   const file = fileOf(check);
-  if (!existsSync(file))
+  if (!existsSync(file)) {
+    const path = inGit(check);
     return {
       faults: unreadable(check, [
-        "there is no baseline file. A repository adopts the standard once, with --adopt",
+        path !== undefined && everHeld(check.root, path)
+          ? `the baseline file is gone, and git has held one. Bring it back (\`git checkout HEAD -- ${path}\`, or from the commit that last had it). A repository adopts the standard once, and this one already has`
+          : `there is no baseline file. A repository that never had one adopts the standard once: ${command(check, "--adopt")} (add \`--layout domain\` for a domain, so its layers are judged)`,
       ]),
     };
+  }
   const parsed = parseBaseline(readFileSync(file, "utf8"));
   return "problems" in parsed
     ? { faults: unreadable(check, parsed.problems) }
@@ -98,7 +147,10 @@ export async function checkRepository(
   if ("faults" in held)
     return { faults: held.faults, summary: "The baseline could not be read." };
   const { shape } = await judged(check, held.baseline);
-  return { faults: shape.faults, summary: summaryOf(held.baseline, shape) };
+  return {
+    faults: [...grown(check, held.baseline), ...shape.faults],
+    summary: summaryOf(held.baseline, shape),
+  };
 }
 
 /**
@@ -111,10 +163,14 @@ export async function adoptRepository(
   check: RepositoryCheck,
   kept: Pick<CodeBaseline, "layout" | "tests" | "data">,
 ): Promise<RepositoryResult> {
-  if (existsSync(fileOf(check)))
+  const path = inGit(check);
+  if (
+    existsSync(fileOf(check)) ||
+    (path !== undefined && everHeld(check.root, path))
+  )
     return {
       faults: unreadable(check, [
-        "it is already there, and a repository adopts the standard once. Use --lower to bring it down",
+        `this repository already adopted the standard, and it adopts once (the baseline file is there, or git has held one). To bring the baseline down, run ${command(check, "--lower")}`,
       ]),
       summary: "Nothing was written.",
     };

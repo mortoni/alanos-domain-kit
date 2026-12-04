@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { EMPTY_BASELINE, parseBaseline } from "../src/code/baseline.js";
+import {
+  EMPTY_BASELINE,
+  baselineGrowth,
+  parseBaseline,
+} from "../src/code/baseline.js";
 import { checkCodeShape, loweredBaseline } from "../src/code/check.js";
 import { listCodeFiles } from "../src/code/files.js";
 import { lines, scratch } from "./code-scratch.js";
@@ -178,6 +182,72 @@ describe("reading a baseline file", () => {
     expect(problems('{"data": {"src/a.ts": true}}')).toHaveLength(1);
     expect(problems('{"tests": "demo/"}')).toHaveLength(1);
     expect(problems('{"tests": [""]}')).toHaveLength(1);
+    expect(problems('{"tests": ["demo"]}')).toHaveLength(1);
+    expect(problems('{"layout": "toString"}')).toHaveLength(1);
+    expect(problems('{"over": {"src/a.ts": 1.5}}')[0]).toContain("src/a.ts");
     expect(problems('{"layerBreaches": [1]}')).toHaveLength(1);
+  });
+});
+
+describe("what a baseline gained", () => {
+  const before = {
+    ...EMPTY_BASELINE,
+    layout: "domain",
+    over: { "src/a.ts": 900, "src/b.ts": 1500 },
+    layerBreaches: ["src/application/x.ts -> src/mcp/y"],
+  };
+
+  it("is nothing when it only shrank", () => {
+    expect(baselineGrowth(before, before)).toEqual([]);
+    expect(
+      baselineGrowth(before, {
+        ...before,
+        over: { "src/b.ts": 1400 },
+        layerBreaches: [],
+      }),
+    ).toEqual([]);
+  });
+
+  it("names a raised number, a new entry, a new import and a lost layout", () => {
+    expect(
+      baselineGrowth(before, {
+        ...EMPTY_BASELINE,
+        over: { "src/a.ts": 901, "src/b.ts": 1500, "src/c.ts": 2000 },
+        layerBreaches: [
+          ...before.layerBreaches,
+          "src/domain/z.ts -> src/mcp/y",
+        ],
+      }),
+    ).toEqual([
+      'its layout was "domain" and is now gone, which would stop its layers being judged',
+      "src/a.ts was raised from 900 to 901",
+      "src/c.ts was added",
+      "the import src/domain/z.ts -> src/mcp/y was added",
+    ]);
+  });
+
+  it("lets an entry move with its file, never grow on the way", () => {
+    expect(
+      baselineGrowth(before, {
+        ...before,
+        over: { "src/moved.ts": 900, "src/b.ts": 1500 },
+      }),
+    ).toEqual([]);
+    expect(
+      baselineGrowth(before, {
+        ...before,
+        over: { "src/moved.ts": 901, "src/b.ts": 1500 },
+      }),
+    ).toEqual(["src/moved.ts was added"]);
+  });
+
+  it("leaves a new data file or test prefix to the reviewer", () => {
+    expect(
+      baselineGrowth(before, {
+        ...before,
+        tests: ["demo/"],
+        data: { "src/table.ts": "a table" },
+      }),
+    ).toEqual([]);
   });
 });

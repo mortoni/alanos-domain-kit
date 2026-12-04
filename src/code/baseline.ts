@@ -60,31 +60,31 @@ export function parseBaseline(
   const layout = raw["layout"];
   if (
     layout !== undefined &&
-    !(typeof layout === "string" && layout in LAYOUTS)
+    !(typeof layout === "string" && Object.hasOwn(LAYOUTS, layout))
   )
     problems.push(
       `"layout" must be one of: ${Object.keys(LAYOUTS).join(", ")}`,
     );
 
   const tests = raw["tests"] ?? [];
-  if (!isStrings(tests) || tests.some((prefix) => prefix.trim() === ""))
+  if (!isStrings(tests) || tests.some((prefix) => !prefix.endsWith("/")))
     problems.push(
-      `"tests" must be a list of path prefixes, none of them empty`,
+      `"tests" must be a list of folder prefixes, each ending in "/" (as "demo/")`,
     );
 
   const over = raw["over"] ?? {};
-  if (
-    !isRecord(over) ||
-    !Object.values(over).every((n) => Number.isInteger(n) && (n as number) > 0)
-  )
-    problems.push(`"over" must give each path a whole number of lines`);
+  if (!isRecord(over)) problems.push(`"over" must give each path its lines`);
+  else
+    for (const [path, lines] of Object.entries(over))
+      if (!(Number.isInteger(lines) && (lines as number) > 0))
+        problems.push(`"over" must give ${path} a whole number of lines`);
 
   const data = raw["data"] ?? {};
-  if (
-    !isRecord(data) ||
-    !Object.values(data).every((why) => typeof why === "string")
-  )
-    problems.push(`"data" must give each path its reason in words`);
+  if (!isRecord(data)) problems.push(`"data" must give each path its reason`);
+  else
+    for (const [path, why] of Object.entries(data))
+      if (typeof why !== "string")
+        problems.push(`"data" must give ${path} its reason in words`);
 
   const layerBreaches = raw["layerBreaches"] ?? [];
   if (!isStrings(layerBreaches))
@@ -120,4 +120,45 @@ export function serializeBaseline(baseline: CodeBaseline): string {
     null,
     2,
   )}\n`;
+}
+
+/**
+ * What a baseline gained against an earlier one, in words. A baseline only
+ * shrinks, so each line here is a fault. An entry may move with its file (a
+ * rename): a new path is let through when an old one of at least its size
+ * went in the same change. A test prefix or a data file may be added; those
+ * are the reviewer's to weigh.
+ */
+export function baselineGrowth(
+  before: CodeBaseline,
+  now: CodeBaseline,
+): string[] {
+  const grew: string[] = [];
+  if (before.layout !== undefined && now.layout !== before.layout)
+    grew.push(
+      `its layout was "${before.layout}" and is now ${now.layout === undefined ? "gone" : `"${now.layout}"`}, which would stop its layers being judged`,
+    );
+
+  const gone = Object.entries(before.over)
+    .filter(([path]) => !(path in now.over))
+    .map(([, lines]) => lines)
+    .sort((a, b) => a - b);
+  for (const [path, lines] of Object.entries(now.over)) {
+    const held = before.over[path];
+    if (held !== undefined) {
+      if (lines > held)
+        grew.push(`${path} was raised from ${held} to ${lines}`);
+      continue;
+    }
+    const moved = gone.findIndex((size) => size >= lines);
+    if (moved === -1) grew.push(`${path} was added`);
+    else gone.splice(moved, 1);
+  }
+
+  const held = new Set(before.layerBreaches);
+  const kept = new Set(now.layerBreaches);
+  const added = now.layerBreaches.filter((key) => !held.has(key));
+  const left = before.layerBreaches.filter((key) => !kept.has(key)).length;
+  for (const key of added.slice(left)) grew.push(`the import ${key} was added`);
+  return grew;
 }

@@ -10,7 +10,7 @@
  */
 import type { CodeBaseline } from "./baseline.js";
 import { isTestFile, linesOf } from "./files.js";
-import { layerBreaches } from "./layers.js";
+import { layerBreaches, type Scanner } from "./layers.js";
 import {
   CODE_STANDARD,
   LAYOUTS,
@@ -27,6 +27,10 @@ export interface CodeShapeInput {
   readonly baseline: CodeBaseline;
   /** The standard's own unless a test says otherwise. */
   readonly ceilings?: Ceilings;
+  /** How to bring this repository's baseline down, as a command to run. */
+  readonly lowerWith?: string;
+  /** For a test: where the import scanner comes from. */
+  readonly scanner?: () => Promise<Scanner>;
 }
 
 export interface CodeShape {
@@ -39,13 +43,12 @@ export interface CodeShape {
   readonly layerBreaches: readonly string[];
 }
 
-const LOWER = "Run the check with --lower to write that down.";
-
 export async function checkCodeShape(
   input: CodeShapeInput,
 ): Promise<CodeShape> {
   const { root, files, baseline } = input;
   const ceilings = input.ceilings ?? CODE_STANDARD.ceilings;
+  const LOWER = `Bring the baseline down: ${input.lowerWith ?? "run the check with --lower"}.`;
   const faults: CodeFault[] = [];
   const present = new Set(files);
   const over: Record<string, number> = {};
@@ -67,7 +70,7 @@ export async function checkCodeShape(
       faults.push({
         rule: "data",
         path,
-        message: `${path}: the baseline names it both as data and as a file over the ceiling. It is one or the other.`,
+        message: `${path}: the baseline names it both as data and as a file over the ceiling. It is one or the other: take its line out of "over" if it is data, or out of "data" if it is logic.`,
       });
   }
 
@@ -111,13 +114,15 @@ export async function checkCodeShape(
       faults.push({
         rule: "baseline",
         path,
-        message: `${path}: the baseline holds it and it is no longer a code file here. ${LOWER}`,
+        message: `${path}: the baseline holds it and it is no longer a code file here. If the file only moved, move its line in the baseline to the new path. Otherwise: ${LOWER}`,
       });
 
   const rule =
     baseline.layout === undefined ? undefined : LAYOUTS[baseline.layout];
   const breaches =
-    rule === undefined ? [] : await layerBreaches(root, files, rule);
+    rule === undefined
+      ? []
+      : await layerBreaches(root, files, rule, input.scanner);
   const heldBreaches = new Set(baseline.layerBreaches);
   for (const breach of breaches)
     if (!heldBreaches.has(breach.key))

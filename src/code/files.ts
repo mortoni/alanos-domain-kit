@@ -5,30 +5,46 @@
  * yet committed included. A file git has not been told of is not judged
  * until it is added. So nothing ignored is ever walked (`node_modules`,
  * build output), and neither is a stray folder that merely sits in the
- * checkout, such as another checkout made inside it. A private folder is
- * never opened, whatever it holds.
+ * checkout, such as another checkout made inside it. The one exception is a
+ * repository git holds nothing of yet (made a moment ago, before its first
+ * `git add`): it is judged by what git would track. A private folder is
+ * never opened, whatever it holds, and neither is anything reached through
+ * a link.
  */
 import { execFileSync } from "node:child_process";
-import { lstatSync, readFileSync } from "node:fs";
+import { lstatSync, readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { PRIVATE_FOLDERS } from "../private-folders.js";
 import { CODE_EXTENSIONS } from "./standard.js";
 
 /** Private folders sit at the repository's top level (VIS-S4). */
 const PRIVATE: ReadonlySet<string> = new Set(PRIVATE_FOLDERS);
-const TEST_FOLDERS: ReadonlySet<string> = new Set([
-  "tests",
-  "test",
-  "__tests__",
-  "Tests",
-]);
-const TEST_NAME = /(\.(test|spec)\.[^./]+|Tests\.swift)$/;
 
 export function isCodeFile(path: string): boolean {
   const parts = path.split("/");
-  if (PRIVATE.has(parts[0] ?? "") || parts.includes("node_modules"))
-    return false;
+  // Lower case, because the owner's disk does not tell `Data` from `data`.
+  if (PRIVATE.has((parts[0] ?? "").toLowerCase())) return false;
+  if (parts.includes("node_modules")) return false;
   return CODE_EXTENSIONS.some((extension) => path.endsWith(extension));
+}
+
+function tracked(root: string, ...args: string[]): string[] {
+  try {
+    return execFileSync("git", ["ls-files", "-z", ...args], {
+      cwd: root,
+      encoding: "utf8",
+      maxBuffer: 256 * 1024 * 1024,
+      // git's own words go into the error below, not onto the page.
+      stdio: ["ignore", "pipe", "pipe"],
+    })
+      .split("\0")
+      .filter((path) => path !== "");
+  } catch (error) {
+    const said = error instanceof Error ? error.message : String(error);
+    throw new Error(
+      `git does not answer in ${root}. The code standard judges the files git tracks, so the folder must be a git repository: run \`git init\` there first. (${said.trim().split("\n").pop() ?? ""})`,
+    );
+  }
 }
 
 /**
@@ -36,22 +52,30 @@ export function isCodeFile(path: string): boolean {
  * not answer: a check that cannot list the files has not passed.
  */
 export function listCodeFiles(root: string): string[] {
-  const out = execFileSync("git", ["ls-files", "-z", "--cached"], {
-    cwd: root,
-    encoding: "utf8",
-    maxBuffer: 256 * 1024 * 1024,
-    // git's own words go into the error it throws, not onto the page.
-    stdio: ["ignore", "pipe", "pipe"],
-  });
+  let paths = tracked(root, "--cached");
+  if (paths.length === 0)
+    paths = tracked(root, "--others", "--exclude-standard");
+  const home = realpathSync(root);
   const files = new Set<string>();
-  for (const path of out.split("\0")) {
-    if (path === "" || !isCodeFile(path)) continue;
+  for (const path of paths) {
+    if (!isCodeFile(path)) continue;
+    const file = join(root, path);
     // Tracked and deleted, a folder, or a link: none is a file to read here.
-    const entry = lstatSync(join(root, path), { throwIfNoEntry: false });
-    if (entry?.isFile()) files.add(path);
+    if (!lstatSync(file, { throwIfNoEntry: false })?.isFile()) continue;
+    // A folder on the way that is a link leads somewhere git did not list.
+    if (realpathSync(file) !== join(home, path)) continue;
+    files.add(path);
   }
   return [...files].sort();
 }
+
+const TEST_FOLDERS: ReadonlySet<string> = new Set([
+  "tests",
+  "test",
+  "__tests__",
+  "Tests",
+]);
+const TEST_NAME = /(\.(test|spec)\.[^./]+|Tests\.swift)$/;
 
 /**
  * A test file is judged against the test ceiling. `also` holds the

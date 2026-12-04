@@ -22,7 +22,10 @@ describe("a repository with no baseline", () => {
       baseline: BASELINE,
     });
     expect(result.faults).toHaveLength(1);
-    expect(result.faults[0]?.message).toContain("--adopt");
+    expect(result.faults[0]?.message).toContain(
+      "pnpm exec alanos-check-code --baseline code-baseline.json --adopt",
+    );
+    expect(result.faults[0]?.message).toContain("--layout domain");
   });
 });
 
@@ -58,7 +61,7 @@ describe("adopting", () => {
     git(root, "add", "-A");
     const again = await run(root, "--adopt");
     expect(again.code).toBe(1);
-    expect(again.err[0]).toContain("adopts the standard once");
+    expect(again.err[0]).toContain("it adopts once");
     expect(held(root)).toMatchObject({ over: {} });
   });
 });
@@ -86,7 +89,9 @@ describe("after adoption", () => {
     write(root, "src/bigger.ts", lines(950));
     const stale = await run(root);
     expect(stale.code).toBe(1);
-    expect(stale.err.slice(0, 2).join("\n")).toContain("--lower");
+    expect(stale.err.slice(0, 2).join("\n")).toContain(
+      "pnpm exec alanos-check-code --baseline code-baseline.json --lower",
+    );
     expect((await run(root, "--lower")).code).toBe(0);
     expect(held(root)).toMatchObject({ over: { "src/bigger.ts": 950 } });
     write(root, "src/bigger.ts", lines(951));

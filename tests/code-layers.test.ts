@@ -37,6 +37,24 @@ describe("imports that point inward", () => {
     ).toEqual([]);
   });
 
+  it("takes a file beside the folders for a file, whatever it is called", async () => {
+    expect(
+      await breaches({
+        "src/application/use.ts": 'import { helper } from "../mcp.js";\n',
+        "src/mcp.ts": "export const helper = 1;\n",
+      }),
+    ).toEqual([]);
+  });
+
+  it("reads only the languages TypeScript scans", async () => {
+    expect(
+      await breaches({
+        "src/domain/tool.py": 'import x from "../mcp/tools.js"\n',
+        "src/domain/View.swift": 'import x from "../mcp/tools.js"\n',
+      }),
+    ).toEqual([]);
+  });
+
   it("never judges a package, a path alias or a file outside the root", async () => {
     expect(
       await breaches({
@@ -80,6 +98,12 @@ describe("imports that point outward", () => {
       "src/application/use.ts -> src/mcp",
       "src/domain/a.ts -> src/application",
     ]);
+  });
+
+  it("finds the domain importing the root's own index", async () => {
+    expect(
+      await breaches({ "src/domain/a.ts": 'import { main } from "..";\n' }),
+    ).toEqual(["src/domain/a.ts -> src"]);
   });
 
   it("counts a type import, a re-export, a dynamic import and a require", async () => {

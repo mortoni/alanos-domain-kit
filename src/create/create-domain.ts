@@ -12,8 +12,10 @@
  * git, a package manager or the network. Every file goes through the new
  * repository's own Prettier config once all of them are in place, so the
  * charter's words are formatted as `pnpm format` would leave them. Whoever
- * calls it does the rest, on the owner's press, in this order: install,
- * `pnpm emit:manifest`, `pnpm check`, the first commit.
+ * calls it does the rest, on the owner's press, in this order: `git init`,
+ * install, `pnpm emit:manifest`, `pnpm check`, the first commit. The check's
+ * code standard judges what git tracks, and for a repository git holds
+ * nothing of yet, what it would track: so it needs `git init` and no more.
  */
 import { existsSync } from "node:fs";
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
