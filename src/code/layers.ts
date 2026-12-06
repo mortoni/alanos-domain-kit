@@ -22,7 +22,11 @@ export interface LayerBreach {
   readonly why: string;
 }
 
-export type Scanner = (text: string) => string[];
+/**
+ * The modules a file names, from its text. `fileName` tells TypeScript how
+ * to parse it (a `.tsx` file as TSX); a scanner may ignore it.
+ */
+export type Scanner = (text: string, fileName?: string) => string[];
 
 /** TypeScript's own scanner, from the repository's `typescript`. */
 export async function loadScanner(): Promise<Scanner> {
@@ -37,8 +41,36 @@ export async function loadScanner(): Promise<Scanner> {
     );
   }
   const ts = loaded.default ?? loaded;
-  return (text) =>
-    ts.preProcessFile(text, true, true).importedFiles.map((f) => f.fileName);
+  return (text, fileName = "file.ts") => {
+    const named = new Set(
+      ts.preProcessFile(text, true, true).importedFiles.map((f) => f.fileName),
+    );
+    // preProcessFile misses `export * as n from "..."` and `export type * as`:
+    // every `export ... from` is read again from the parsed file, inside a
+    // `declare module` block too. Only a file that says both words is parsed.
+    if (!text.includes("export") || !text.includes("from")) return [...named];
+    const read = (statements: readonly import("typescript").Statement[]) => {
+      for (const statement of statements) {
+        if (
+          ts.isExportDeclaration(statement) &&
+          statement.moduleSpecifier !== undefined &&
+          ts.isStringLiteral(statement.moduleSpecifier)
+        )
+          named.add(statement.moduleSpecifier.text);
+        else if (
+          ts.isModuleDeclaration(statement) &&
+          statement.body !== undefined &&
+          ts.isModuleBlock(statement.body)
+        )
+          read(statement.body.statements);
+      }
+    };
+    read(
+      ts.createSourceFile(fileName, text, ts.ScriptTarget.Latest, false)
+        .statements,
+    );
+    return [...named];
+  };
 }
 
 /** The folder directly under the rule's root that holds `path`, if any. */
@@ -82,7 +114,7 @@ export async function layerBreaches(
     const folder = folderOf(rule, from);
     if (folder === undefined || folder === "") continue;
     const text = readFileSync(join(root, from), "utf8");
-    for (const specifier of scan(text)) {
+    for (const specifier of scan(text, from)) {
       if (!specifier.startsWith(".")) continue;
       const target = posix
         .normalize(posix.join(posix.dirname(from), specifier))

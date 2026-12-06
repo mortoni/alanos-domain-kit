@@ -123,6 +123,27 @@ describe("imports that point outward", () => {
     ]);
   });
 
+  it("counts a namespace re-export, which TypeScript's preProcessFile misses", async () => {
+    expect(
+      await breaches({
+        "src/domain/a.ts": 'export * as tools from "../mcp/tools.js";\n',
+        "src/domain/b.ts": 'export type * as T from "../mcp/types.js";\n',
+        "src/domain/c.tsx":
+          'export * as view from "../presentation/view.js";\nexport const C = () => <div />;\n',
+        "src/application/d.ts":
+          'export { tools } from "../mcp/tools.js";\nexport * as same from "./same.js";\n',
+        "src/domain/e.d.ts":
+          'declare module "outer" {\n  export * as n from "../mcp/ambient.js";\n}\n',
+      }),
+    ).toEqual([
+      "src/application/d.ts -> src/mcp/tools",
+      "src/domain/a.ts -> src/mcp/tools",
+      "src/domain/b.ts -> src/mcp/types",
+      "src/domain/c.tsx -> src/presentation/view",
+      "src/domain/e.d.ts -> src/mcp/ambient",
+    ]);
+  });
+
   it("is not fooled by words that only look like an import", async () => {
     expect(
       await breaches({
