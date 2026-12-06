@@ -12,5 +12,8 @@
     "MD013": false,
     "MD033": false,
     "MD041": false,
+    // A reassessed insight repeats its sections under "## Reassessed ...": a heading may
+    // repeat under another parent, never beside a sibling of the same name.
+    "MD024": { "siblings_only": true },
   },
 }
