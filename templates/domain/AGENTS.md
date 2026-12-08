@@ -28,6 +28,11 @@ stop and ask the owner.
 The code standard is `AlanOS/docs/02-standards/code.md`. `pnpm check` holds it through
 `tests/code-standard.test.ts`; what this repository still owes it is in `code-baseline.json`.
 
+Each MCP tool is a file of its own in `src/mcp/tools/`, named after the tool (`get_status`
+in `get-status.ts`, exported as `getStatusTool`); `src/mcp/tools.ts` lists them in order, and
+what tools share is in `src/mcp/tools/shared.ts`. A new tool is a new file, plus its import
+and its entry in the list; `tests/mcp-tools.test.ts` holds it.
+
 ## Before you finish
 
 `pnpm check` must pass. If you changed a tool, run `pnpm emit:manifest` and commit the
