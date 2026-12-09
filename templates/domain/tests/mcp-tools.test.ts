@@ -18,4 +18,9 @@ describe("the tools, one per file", () => {
       expect(exported[0], fileOf(tool.name)).toBe(tool);
     }
   });
+
+  it("holds nothing in src/mcp/tools/ but the listed tools and what they share", () => {
+    const files = readdirSync(TOOLS).filter((file) => file.endsWith(".ts") && file !== "shared.ts");
+    expect(files.sort()).toEqual(MCP_TOOLS.map((tool) => fileOf(tool.name)).sort());
+  });
 });
