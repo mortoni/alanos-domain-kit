@@ -38,6 +38,7 @@ describe.each([
       expect(tools.map((tool) => tool.name).sort()).toEqual([
         "get_status",
         "list_things",
+        "measure_document",
       ]);
       const status = await client.callTool({ name: "get_status" });
       expect(status.structuredContent).toEqual({ status: "ok" });

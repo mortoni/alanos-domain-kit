@@ -1,6 +1,6 @@
 {
   "name": "@alanos/domain-kit",
-  "version": "0.8.3",
+  "version": "0.8.4",
   "packageManager": "pnpm@10.25.0",
   "description": "Shared wire and plumbing for Alan OS domain repositories: MCP server bootstrap, manifest emitter engine, EV-14 commit engine, improvement-standard reads, status shape, the code standard check, and the conformance suites.",
   "license": "MIT",

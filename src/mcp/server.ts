@@ -130,20 +130,38 @@ export function createMcpServer<TContext>(
 }
 
 /**
+ * The largest single message a domain reads over stdio: 40 MB, what the
+ * runtime reads back from a domain. The SDK's default is 10 MB, and a
+ * document rides in a call as base64, a third larger than the file, so at
+ * the default any document over about 7.5 MB closed the connection before
+ * the domain saw it. Domains accept originals up to 20 MB, about 27 MB once
+ * encoded.
+ */
+export const MAX_STDIO_MESSAGE_BYTES = 40 * 1024 * 1024;
+
+/**
  * Serve a domain over stdio, the way every domain's MCP entrypoint should.
  *
  * Both protocol eras are served from the same factory: a 2025-era client
  * (an `initialize` opening, which is what today's runtime and Claude Code
  * send) is pinned to a legacy instance, and a 2026-07-28 client gets the
  * modern path. The transport carries the same missing-`arguments` tolerance
- * as {@link connectMcpServer}.
+ * as {@link connectMcpServer}, and reads messages up to
+ * {@link MAX_STDIO_MESSAGE_BYTES} unless `maxMessageBytes` says otherwise.
  */
 export const serveMcpStdio = (
   factory: () => McpServer,
-  options: { readonly onerror?: (error: Error) => void } = {},
+  options: {
+    readonly onerror?: (error: Error) => void;
+    readonly maxMessageBytes?: number;
+  } = {},
 ): StdioServerHandle =>
   serveStdio(factory, {
-    transport: acceptMissingArguments(new StdioServerTransport()),
+    transport: acceptMissingArguments(
+      new StdioServerTransport(undefined, undefined, {
+        maxBufferSize: options.maxMessageBytes ?? MAX_STDIO_MESSAGE_BYTES,
+      }),
+    ),
     ...(options.onerror === undefined ? {} : { onerror: options.onerror }),
   });
 
