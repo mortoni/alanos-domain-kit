@@ -10,6 +10,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { formatFor } from "../format/write.js";
+import { outsideTextProblem, type OutsideTextKind } from "./outside-text.js";
 
 /** The slice of a tool the manifest declares. */
 export interface ManifestToolLike {
@@ -17,6 +18,8 @@ export interface ManifestToolLike {
   readonly kind: "read" | "action";
   readonly description: string;
   readonly withheldFromModels?: true;
+  /** Constitution MAN-S27: the outside text a read carries; refused on an action. */
+  readonly outsideText?: readonly OutsideTextKind[];
 }
 
 export interface EmitManifestOptions {
@@ -73,12 +76,17 @@ export async function emitManifest(
     if (tool.description.trim() === "") {
       throw new ManifestProblem(`MCP tool ${tool.name} has no description.`);
     }
+    const problem = outsideTextProblem(tool.name, tool.kind, tool.outsideText);
+    if (problem !== undefined) throw new ManifestProblem(problem);
     return {
       name: tool.name,
       status: "current",
       interfaces: ["mcpLocal"],
       description: tool.description,
       ...(tool.withheldFromModels === true ? { withheldFromModels: true } : {}),
+      ...(tool.outsideText === undefined
+        ? {}
+        : { outsideText: [...tool.outsideText] }),
     };
   };
 
@@ -86,6 +94,20 @@ export async function emitManifest(
     throw new ManifestProblem(
       "MCP tool get_status is missing; the status standard requires it.",
     );
+  }
+
+  for (const [kind, entries] of [
+    ["read", options.planned?.read ?? []],
+    ["action", options.planned?.action ?? []],
+  ] as const) {
+    for (const entry of entries) {
+      const problem = outsideTextProblem(
+        String(entry["name"]),
+        kind,
+        entry["outsideText"],
+      );
+      if (problem !== undefined) throw new ManifestProblem(problem);
+    }
   }
 
   const reads = [

@@ -1,4 +1,5 @@
 import type { z } from "zod";
+import type { OutsideTextKind } from "../manifest/outside-text.js";
 
 /**
  * One MCP tool as a domain declares it. The manifest is emitted from this
@@ -15,6 +16,11 @@ export interface McpToolDefinition<TContext> {
   readonly servesEvidenceContent: boolean;
   /** Constitution CAP-8: never offered to a routing model. */
   readonly withheldFromModels?: true;
+  /**
+   * Constitution MAN-S27: on a read that can return text someone else wrote,
+   * the kinds it carries. Declared only where it applies; never on an action.
+   */
+  readonly outsideText?: readonly OutsideTextKind[];
   readonly handler: (
     context: TContext,
     input: unknown,
