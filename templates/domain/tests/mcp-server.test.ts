@@ -13,37 +13,24 @@ let client: Client;
 beforeAll(async () => {
   const root = await mkdtemp(join(tmpdir(), "domain-"));
   const server = createMcpServer({ repositoryRoot: root });
-  const [clientTransport, serverTransport] =
-    InMemoryTransport.createLinkedPair();
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   client = new Client({ name: "test", version: "0.0.0" });
-  await Promise.all([
-    connectMcpServer(server, serverTransport),
-    client.connect(clientTransport),
-  ]);
+  await Promise.all([connectMcpServer(server, serverTransport), client.connect(clientTransport)]);
 });
 
 describe("the running server", () => {
   it("offers every tool, each described", async () => {
     const { tools } = await client.listTools();
-    expect(tools.map((t) => t.name).sort()).toEqual(
-      MCP_TOOLS.map((t) => t.name).sort(),
-    );
+    expect(tools.map((t) => t.name).sort()).toEqual(MCP_TOOLS.map((t) => t.name).sort());
     expect(tools.every((t) => (t.description ?? "").length > 40)).toBe(true);
   });
 
   it("answers the standard reads with no arguments at all (constitution CAP-6)", async () => {
-    for (const name of [
-      "get_status",
-      "list_pending",
-      "list_updates",
-      "list_insights",
-    ]) {
+    for (const name of ["get_status", "list_pending", "list_updates", "list_insights"]) {
       const result = await client.callTool({ name });
       expect(result.isError, name).toBeFalsy();
     }
     const status = await client.callTool({ name: "get_status" });
-    expect(
-      (status.structuredContent as { contractVersion: string }).contractVersion,
-    ).toBe(DOMAIN_CONTRACT_VERSION);
+    expect((status.structuredContent as { contractVersion: string }).contractVersion).toBe(DOMAIN_CONTRACT_VERSION);
   });
 });

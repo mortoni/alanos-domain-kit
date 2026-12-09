@@ -11,7 +11,6 @@ export const SERVER_VERSION = "0.1.0" as const;
  * An id as a caller may hand it back (constitution EV-S3). This domain
  * publishes `__ID__:<id>`; it accepts that and the bare id.
  */
-export const bareId = (id: string): string =>
-  id.startsWith(`${DOMAIN_ID}:`) ? id.slice(DOMAIN_ID.length + 1) : id;
+export const bareId = (id: string): string => (id.startsWith(`${DOMAIN_ID}:`) ? id.slice(DOMAIN_ID.length + 1) : id);
 
 export const citeAs = (id: string): string => `${DOMAIN_ID}:${id}`;

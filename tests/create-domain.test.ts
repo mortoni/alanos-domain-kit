@@ -132,6 +132,16 @@ describe("a new domain from its approved charter", () => {
     }
   });
 
+  it("gives the new domain's code a width of 120, and its docs the width they had", async () => {
+    const { target } = await make();
+    const width = async (file: string) =>
+      (await resolveConfig(join(target, file)))?.printWidth;
+    expect(await width("src/mcp/server.ts")).toBe(120);
+    expect(await width("tests/mcp-server.test.ts")).toBe(120);
+    expect(await width("README.md")).toBeUndefined();
+    expect(await width("charter.json")).toBeUndefined();
+  });
+
   it("refuses a target that exists, and writes nothing", async () => {
     const { target } = await make();
     await expect(make({ target })).rejects.toBeInstanceOf(CreateDomainRefused);

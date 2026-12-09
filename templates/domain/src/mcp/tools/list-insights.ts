@@ -12,15 +12,8 @@ export const listInsightsTool: McpToolDefinition = {
     status: z
       .enum([...INSIGHT_STATUSES, "all"])
       .optional()
-      .describe(
-        "One lifecycle status, or all. Default: proposal and accepted.",
-      ),
-    minScore: z
-      .number()
-      .min(0)
-      .max(10)
-      .optional()
-      .describe("Lower bound on the score."),
+      .describe("One lifecycle status, or all. Default: proposal and accepted."),
+    minScore: z.number().min(0).max(10).optional().describe("Lower bound on the score."),
     since: date.describe("Only insights assessed on or after this date."),
   },
   servesEvidenceContent: false,
@@ -33,10 +26,6 @@ export const listInsightsTool: McpToolDefinition = {
       })
       .strict()
       .parse(input ?? {});
-    return listInsights(
-      context.repositoryRoot,
-      new Date().toISOString(),
-      options,
-    );
+    return listInsights(context.repositoryRoot, new Date().toISOString(), options);
   },
 };

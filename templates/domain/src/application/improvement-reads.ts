@@ -4,11 +4,7 @@
  */
 import { createImprovementReads } from "@alanos/domain-kit";
 import { DOMAIN_ID } from "../domain/contract.js";
-import {
-  INSIGHTS_THRESHOLD,
-  type ListInsightsOptions,
-  type PendingItem,
-} from "../domain/improvement.js";
+import { INSIGHTS_THRESHOLD, type ListInsightsOptions, type PendingItem } from "../domain/improvement.js";
 import { hasRemote, uncommitted } from "./git-commit.js";
 
 const reads = createImprovementReads({
@@ -38,8 +34,7 @@ export function pendingItems(state: PendingState): PendingItem[] {
     items.push({
       id: `${DOMAIN_ID}:pending/decide/no-remote`,
       kind: "decide",
-      summary:
-        "This repository has no remote, so its only copy is this machine",
+      summary: "This repository has no remote, so its only copy is this machine",
       since: null,
       resolveVia: "publish it, then push when you choose",
     });
@@ -54,14 +49,9 @@ export async function readPendingGit(root: string): Promise<PendingState> {
   };
 }
 
-export const listUpdates = (root: string, now: string) =>
-  reads.listUpdates(root, now);
+export const listUpdates = (root: string, now: string) => reads.listUpdates(root, now);
 
-export const listInsights = (
-  root: string,
-  now: string,
-  options: ListInsightsOptions = {},
-) => reads.listInsights(root, now, options);
+export const listInsights = (root: string, now: string, options: ListInsightsOptions = {}) =>
+  reads.listInsights(root, now, options);
 
-export const getInsightReport = (root: string, id: string, now: string) =>
-  reads.getInsightReport(root, id, now);
+export const getInsightReport = (root: string, id: string, now: string) => reads.getInsightReport(root, id, now);

@@ -1,8 +1,4 @@
-import {
-  DOMAIN_CONTRACT_VERSION,
-  DOMAIN_ID,
-  MANIFEST_VERSION,
-} from "../domain/contract.js";
+import { DOMAIN_CONTRACT_VERSION, DOMAIN_ID, MANIFEST_VERSION } from "../domain/contract.js";
 
 /** The domain status standard's response shape (constitution STA-1 to STA-3). */
 export interface DomainStatus {

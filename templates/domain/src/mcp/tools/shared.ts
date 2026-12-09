@@ -15,6 +15,4 @@ export const date = z
 export const requestId = z
   .string()
   .min(8)
-  .describe(
-    "A unique id for this call. Retry with the same id and you get the same answer.",
-  );
+  .describe("A unique id for this call. Retry with the same id and you get the same answer.");

@@ -13,10 +13,7 @@ export const transitionInsightTool: McpToolDefinition = {
     "Record the owner's decision on one insight: accepted, rejected, or implemented. Accepting requires the decision entry it cites back to, rejecting requires a reason, and implemented requires the commit. Every call carries a request id, and a repeated id returns the original answer. The decision is committed as it is recorded (constitution IMP-3, EV-14).",
   inputShape: {
     requestId,
-    id: z
-      .string()
-      .min(1)
-      .describe("Insight id, as returned by list_insights."),
+    id: z.string().min(1).describe("Insight id, as returned by list_insights."),
     to: z.enum(OWNER_TRANSITIONS).describe("The status to move to."),
     decision: z.string().optional().describe("Required to accept."),
     reason: z.string().optional().describe("Required to reject."),

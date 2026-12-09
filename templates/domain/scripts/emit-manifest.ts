@@ -6,16 +6,8 @@
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ManifestProblem, emitManifest } from "@alanos/domain-kit";
-import {
-  DOMAIN_CONTRACT_VERSION,
-  DOMAIN_ID,
-  MANIFEST_VERSION,
-} from "../src/domain/contract.js";
-import {
-  IMPROVEMENT_BRIEF_PATH,
-  IMPROVEMENT_WATCH,
-  INSIGHTS_THRESHOLD,
-} from "../src/domain/improvement.js";
+import { DOMAIN_CONTRACT_VERSION, DOMAIN_ID, MANIFEST_VERSION } from "../src/domain/contract.js";
+import { IMPROVEMENT_BRIEF_PATH, IMPROVEMENT_WATCH, INSIGHTS_THRESHOLD } from "../src/domain/improvement.js";
 import { MCP_TOOLS } from "../src/mcp/tools.js";
 
 const repositoryRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -49,9 +41,7 @@ try {
     checkOnly,
   });
   if (checkOnly && result.stale) {
-    console.error(
-      "domain-manifest.json is stale; run pnpm emit:manifest and commit the result",
-    );
+    console.error("domain-manifest.json is stale; run pnpm emit:manifest and commit the result");
     process.exit(1);
   }
   console.log(

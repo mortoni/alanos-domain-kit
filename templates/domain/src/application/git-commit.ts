@@ -6,12 +6,7 @@ import { createDomainGit } from "@alanos/domain-kit";
 import { DOMAIN_ID } from "../domain/contract.js";
 
 /** Everything this domain writes. Code is never among it. */
-export const DOMAIN_OWNED = [
-  "evidence",
-  "knowledge",
-  "audit",
-  "insights",
-] as const;
+export const DOMAIN_OWNED = ["evidence", "knowledge", "audit", "insights"] as const;
 
 const domainGit = createDomainGit({
   domainId: DOMAIN_ID,
@@ -19,11 +14,4 @@ const domainGit = createDomainGit({
   defaultOwner: "__OWNER__",
 });
 
-export const {
-  commitPaths,
-  commitDomainOwned,
-  uncommitted,
-  hasRemote,
-  listChanges,
-  commitPending,
-} = domainGit;
+export const { commitPaths, commitDomainOwned, uncommitted, hasRemote, listChanges, commitPending } = domainGit;

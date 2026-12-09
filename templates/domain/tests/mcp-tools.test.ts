@@ -12,10 +12,7 @@ describe("the tools, one per file", () => {
     const files = new Set(readdirSync(TOOLS));
     for (const tool of MCP_TOOLS) {
       expect(files.has(fileOf(tool.name)), fileOf(tool.name)).toBe(true);
-      const module = (await import(join(TOOLS, fileOf(tool.name)))) as Record<
-        string,
-        unknown
-      >;
+      const module = (await import(join(TOOLS, fileOf(tool.name)))) as Record<string, unknown>;
       const exported = Object.values(module);
       expect(exported, fileOf(tool.name)).toHaveLength(1);
       expect(exported[0], fileOf(tool.name)).toBe(tool);

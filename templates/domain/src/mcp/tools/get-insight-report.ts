@@ -8,10 +8,7 @@ export const getInsightReportTool: McpToolDefinition = {
   description:
     "The full report behind one insight: what it is, why it matters to this domain, what would change, and the plan an executor can follow. Takes the insight id. Standard Alan OS improvement read.",
   inputShape: {
-    id: z
-      .string()
-      .min(1)
-      .describe("Insight id, as returned by list_insights."),
+    id: z.string().min(1).describe("Insight id, as returned by list_insights."),
   },
   servesEvidenceContent: false,
   handler: (context, input) => {
@@ -19,10 +16,6 @@ export const getInsightReportTool: McpToolDefinition = {
       .object({ id: z.string().min(1) })
       .strict()
       .parse(input);
-    return getInsightReport(
-      context.repositoryRoot,
-      id,
-      new Date().toISOString(),
-    );
+    return getInsightReport(context.repositoryRoot, id, new Date().toISOString());
   },
 };
