@@ -67,6 +67,9 @@ describe("a new domain from its approved charter", () => {
       ".claude/settings.json",
       "tests/executor-sandbox.test.ts",
       "tests/code-standard.test.ts",
+      "tests/support/committed.ts",
+      "tests/support/listening.ts",
+      "tests/support/support.test.ts",
       "code-baseline.json",
       "evidence/.gitkeep",
     ])

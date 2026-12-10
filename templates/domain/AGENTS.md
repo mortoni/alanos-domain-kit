@@ -33,6 +33,11 @@ in `get-status.ts`, exported as `getStatusTool`); `src/mcp/tools.ts` lists them 
 what tools share is in `src/mcp/tools/shared.ts`. A new tool is a new file, plus its import
 and its entry in the list; `tests/mcp-tools.test.ts` holds it.
 
+The autopilot's closed check runs the tests on the code alone, in a sandbox that refuses any
+listener. A test of a committed file that is not code (a record, a workflow, an image's
+files) skips with `skipUnlessCommitted` from `tests/support/committed.ts`, never returns early;
+a test that needs a real server skips with `canListen` from `tests/support/listening.ts`.
+
 ## Before you finish
 
 `pnpm check` must pass. If you changed a tool, run `pnpm emit:manifest` and commit the

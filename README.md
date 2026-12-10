@@ -37,3 +37,5 @@ The tool registry and every capability's name, description and handler; every sc
 ## Versioning
 
 Semver. Each release's notes state the Alan OS constitution version and standards it was written against. A kit upgrade never forces a domain's declared floor to move.
+
+A release is a tag. The autopilot's kit bump takes it to the domains it is opened to (the runtime's `config/autopilot.json` `domains`); the other repositories that pin the kit move by hand: the console, the runtime, the outsider, docs, AlanOS, the eufylife reader, and the domains the autopilot is not opened to (Work, Patterns and Security on 10 Dec 2026).
