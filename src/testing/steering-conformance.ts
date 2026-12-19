@@ -14,16 +14,36 @@ import { describe, expect, it } from "vitest";
  *     steeringConformance({ root: new URL("..", import.meta.url) });
  *
  * What code holds is not a restatement: a function that takes em dashes out
- * says so in its own words, which these patterns do not match. A line that
- * must stay names its file in `allowed`, with why.
+ * says so in its own words, which these patterns do not match, and a comment
+ * line is never read, as only what a model is told can restate a rule. A file
+ * that must keep a rule's words names itself in `allowed`, with why.
+ *
+ * The runtime holds the same list for its own prompts (alanos-runtime
+ * tests/steering-rules.ts), kept equal to this one by its
+ * tests/shared-lists.test.ts: a new wording goes in both.
  */
 export const RESTATED_RULES: readonly RegExp[] = [
   /\bwrite for the owner\b/i,
   /\bno em[- ]dash(?:es)?\b/i,
   /\bnever (?:use )?an? em[- ]dash\b/i,
-  /\bdo not use em[- ]dashes\b/i,
+  /\b(?:do not|don't|never) use em[- ]dashes\b/i,
+  /\bavoid (?:using )?em[- ]dash(?:es)?\b/i,
+  /\bwithout (?:an? )?em[- ]dash(?:es)?\b/i,
+  /\bdislikes? (?:the )?em[- ]dash(?:es)?\b/i,
   /\bplain (?:words|english|language),? (?:and )?short sentences\b/i,
+  /\bplain,? short sentences\b/i,
+  /\bwrite plain(?:ly)?\b(?! text)/i,
+  /\bin plain english\b/i,
+  /\bplain words,? as you would say\b/i,
 ];
+
+/** A comment says what code does; only what a model is told can restate a rule. */
+const COMMENT = /^\s*(?:\/\/|\/\*\*?|\*)/;
+
+/** Whether one line of source restates one of the owner's writing rules. */
+export function restatesRule(line: string): boolean {
+  return !COMMENT.test(line) && RESTATED_RULES.some((rule) => rule.test(line));
+}
 
 const CODE = /\.(?:ts|tsx|mts|cts|js|mjs|cjs)$/;
 
@@ -58,8 +78,7 @@ export function restatedRules(
       readFileSync(file, "utf8")
         .split("\n")
         .forEach((line, i) => {
-          if (RESTATED_RULES.some((rule) => rule.test(line)))
-            found.push(`${name}:${i + 1}`);
+          if (restatesRule(line)) found.push(`${name}:${i + 1}`);
         });
     }
   }

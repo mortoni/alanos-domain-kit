@@ -8,7 +8,7 @@ import {
   ownerPreferences,
   preferencesBlock,
 } from "../src/index.js";
-import { restatedRules } from "../src/testing/index.js";
+import { restatedRules, restatesRule } from "../src/testing/index.js";
 
 const dir = mkdtempSync(join(tmpdir(), "owner-prefs-"));
 let n = 0;
@@ -133,5 +133,30 @@ describe("restatedRules", () => {
     expect(
       restatedRules(root, ["src"], { "src/kept.ts": "held for a test" }),
     ).toEqual(["src/domain/brief.ts:2", "src/domain/brief.ts:3"]);
+  });
+
+  it("catches the wordings the domains and the runtime kept, and leaves comments and plain text alone", () => {
+    for (const line of [
+      '  "Plain words, as you would say them to him.",',
+      '  "He dislikes em dashes: never use one.",',
+      '  "Write plainly, in short sentences, with no em dashes.",',
+      '  "Write plain, short sentences: two or three of them.",',
+      '  "Rewrite the title in plain English.",',
+      '  "Avoid em dashes and say it once.",',
+      '  "Answer without em dashes.",',
+      '  "Don\'t use em-dashes.",',
+      '  "Never an em dash.",',
+    ])
+      expect(restatesRule(line), line).toBe(true);
+    for (const line of [
+      "/** No em dashes in what he reads or sends (his standing preference). */",
+      "  // He dislikes the em dash: the reply is cleaned before it is shown.",
+      "   * Plain words, short sentences.",
+      '  "Write plain text, no Markdown.",',
+      '  "The body as plain text, cut at the limit.",',
+      "  const text = withoutEmDashes(body);",
+      '  "Keep every turn of yours to one or two sentences.",',
+    ])
+      expect(restatesRule(line), line).toBe(false);
   });
 });
