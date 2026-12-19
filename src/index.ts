@@ -11,3 +11,4 @@ export * from "./manifest/emit.js";
 export * from "./manifest/outside-text.js";
 export * from "./create/create-domain.js";
 export * from "./format/write.js";
+export * from "./owner/preferences.js";
