@@ -20,7 +20,7 @@ const charter: DomainCharterInput = {
   doesNotOwn: [{ what: "what the seeds cost", owner: "money" }],
   stage: "incubating",
   stageSince: "2026-10-18",
-  attention: [],
+  alerts: [],
   provides: [],
   consumes: [],
   ownerLoad: "few",
