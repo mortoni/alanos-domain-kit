@@ -42,3 +42,9 @@ a test that needs a real server skips with `canListen` from `tests/support/liste
 
 `pnpm check` must pass. If you changed a tool, run `pnpm emit:manifest` and commit the
 manifest with the code. Never push: pushes are the owner's.
+
+## Standalone Codex
+
+For desktop edits in this federation outside managed Work and insight threads,
+read the workspace root `AGENTS.md` (source in `AlanOS/workspace/AGENTS.md`).
+Follow its preflight and task worktree rules. If unavailable, stay read-only.

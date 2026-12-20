@@ -24,3 +24,9 @@ check (`src/code/`). The kit holds itself to it: `tests/code-conformance.test.ts
 ## Before you finish
 
 `pnpm check` must pass. A release is a tag the owner makes: never tag, publish or push.
+
+## Standalone Codex
+
+For desktop edits in this federation outside managed Work and insight threads,
+read the workspace root `AGENTS.md` (source in `AlanOS/workspace/AGENTS.md`).
+Follow its preflight and task worktree rules. If unavailable, stay read-only.
